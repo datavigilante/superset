@@ -111,11 +111,22 @@ CELERY_CONFIG = CeleryConfig
 
 ALERT_REPORTS_NOTIFICATION_DRY_RUN = False  # Set to True to prevent actual sending of emails, useful for testing
 
+TALISMAN_ENABLED = False
+ENABLE_PROXY_FIX = True
+PROXY_FIX_CONFIG = {
+    "x_for": 20,
+    "x_proto": 1,
+    "x_host": 1,
+    "x_port": 0,
+    "x_prefix": 1,
+}
+GUNICORN_KEEPALIVE = 120
+
 WEBDRIVER_TYPE = "chrome" 
 WEBDRIVER_OPTION_ARGS = [
     "--headless",
     "--no-sandbox",             
-    "--disable-dev-shm-usage", 
+    # "--disable-dev-shm-usage", 
     "--disable-gpu"
 ]
 WEBDRIVER_WINDOW = {
@@ -125,13 +136,16 @@ WEBDRIVER_WINDOW = {
 }
 
 # WEBDRIVER_BASEURL = f"http://superset_app{os.environ.get('SUPERSET_APP_ROOT', '/')}/"  # When using docker compose baseurl should be http://superset_nginx{ENV{BASEPATH}}/  # noqa: E501
-WEBDRIVER_BASEURL = "http://superset:8088/"
+# WEBDRIVER_BASEURL = "http://superset:8089/"
+WEBDRIVER_BASEURL = "http://nginx/"
 # WEBDRIVER_BASEURL_USER_FRIENDLY = (
 #     f"http://localhost:8888/{os.environ.get('SUPERSET_APP_ROOT', '/')}/"
 # )
 WEBDRIVER_BASEURL_USER_FRIENDLY = "http://ss.ntherm.com/"
 
 SUPERSET_WEBSERVER_TIMEOUT = 180
+SCREENSHOT_SELENIUM_HEADSTART = 5
+SCREENSHOT_LOCATE_WAIT = 60
 SCREENSHOT_LOAD_WAIT = 180
 SCREENSHOT_SELENIUM_ANIMATION_WAIT = 5
 

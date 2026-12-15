@@ -601,6 +601,12 @@ class WebDriverSelenium(WebDriverProxy):
         logger.debug("Sleeping for %i seconds", selenium_headstart)
         sleep(selenium_headstart)
 
+        if "/login" in driver.current_url:
+            logger.warning("Redirected to /login on first attempt for %s; re-authenticating...", url)
+            machine_auth_provider_factory.instance.authenticate_webdriver(driver, user)
+            driver.get(url)
+            sleep(selenium_headstart)
+
         try:
             try:
                 # page didn't load

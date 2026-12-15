@@ -201,7 +201,7 @@ services:
       - path: docker/.env-local # optional override
         required: false
     environment:
-      CELERYD_CONCURRENCY: 2
+      CELERYD_CONCURRENCY: 4
     restart: unless-stopped
     depends_on:
       superset-init:

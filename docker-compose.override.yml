@@ -1,0 +1,122 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+services:
+  nginx:
+    restart: always
+    ports: !override
+      - "${TS_INTERFACE:-127.0.0.1}:8082:80"
+    volumes: !override
+      - ./docker/nginx/nginx.local.conf:/etc/nginx/nginx.conf:ro
+      - ./docker/nginx/templates-local:/etc/nginx/templates:ro
+    networks:
+      - default
+      - tasks_shared
+    labels:
+      autoheal: "true"
+
+  redis:
+    restart: always
+    ports: !override
+      - "${TS_INTERFACE:-127.0.0.1}:${REDIS_PORT:-6379}:6379"
+    labels:
+      autoheal: "true"
+
+  db:
+    image: postgres:16
+    restart: always
+    ports: !override
+      - "${TS_INTERFACE:-127.0.0.1}:5435:5432"
+    labels:
+      autoheal: "true"
+
+  superset:
+    restart: always
+    command: ["/app/docker/docker-bootstrap.sh", "app-gunicorn"]
+    build:
+      context: .
+      dockerfile: Dockerfile.ssh
+      target: dev
+      args:
+        INCLUDE_CHROMIUM: "true"
+    ports: !override
+      - "${TS_INTERFACE:-127.0.0.1}:${SUPERSET_PORT:-8089}:8088"
+      - "${TS_INTERFACE:-127.0.0.1}:${CYPRESS_PORT:-8081}:8081"
+    volumes:
+      - /home/superset/repos/Ntherm-DW/:/app/Ntherm-DW
+      - /opt/superset-ssh:/mnt/ssh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8089/health || exit 1"]
+      interval: 60s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    networks:
+      - tasks_app_network
+      - default
+    shm_size: "2g"
+    labels:
+      autoheal: "true"
+
+  superset-worker:
+    restart: always
+    build:
+      context: .
+      dockerfile: Dockerfile.ssh
+      target: dev
+      args:
+        INCLUDE_CHROMIUM: "true"
+    environment:
+      CELERYD_CONCURRENCY: 4
+    volumes:
+      - /home/superset/repos/Ntherm-DW/:/app/Ntherm-DW
+      - /opt/superset-ssh:/mnt/ssh:ro
+    networks:
+      - tasks_app_network
+      - default
+    shm_size: "2g"
+    labels:
+      autoheal: "true"
+
+  superset-worker-beat:
+    restart: always
+
+  superset-node:
+    restart: always
+    ports: !override
+      - "${TS_INTERFACE:-127.0.0.1}:${NODE_PORT:-9000}:9000"
+
+  superset-websocket:
+    restart: always
+    ports: !override
+      - "${TS_INTERFACE:-127.0.0.1}:${WEBSOCKET_PORT:-8080}:8080"
+
+  autoheal:
+    image: willfarrell/autoheal
+    container_name: autoheal
+    restart: always
+    environment:
+      - AUTOHEAL_CONTAINER_LABEL=autoheal
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+networks:
+  tasks_shared:
+    external: true
+  tasks_app_network:
+    external: true
+  default:

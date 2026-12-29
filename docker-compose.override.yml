@@ -17,33 +17,38 @@
 
 services:
   nginx:
+    restart: always
     ports:
       - "${TS_INTERFACE:-127.0.0.1}:8082:80"
     networks:
       - default
       - tasks_shared
     labels:
-      autoheal: "true"  
+      autoheal: "true"
+
   redis:
+    restart: always
     ports:
       - "${TS_INTERFACE:-127.0.0.1}:6379:6379"
     labels:
-      autoheal: "true"  
+      autoheal: "true"
 
   db:
+    restart: always
     ports:
       - "${TS_INTERFACE:-127.0.0.1}:5435:5432"
     labels:
-      autoheal: "true"  
+      autoheal: "true"
 
   superset:
+    restart: always
     command: ["/app/docker/docker-bootstrap.sh", "app-gunicorn"]
     build:
       context: .
       dockerfile: Dockerfile.ssh
       target: dev
       args:
-        INCLUDE_CHROMIUM: "true" 
+        INCLUDE_CHROMIUM: "true"
     ports:
       - "${TS_INTERFACE:-127.0.0.1}:8089:8088"
       - "${TS_INTERFACE:-127.0.0.1}:8081:8081"
@@ -61,71 +66,47 @@ services:
       - default
     shm_size: "2g"
     labels:
-      autoheal: "true" 
+      autoheal: "true"
+
   superset-worker:
-      build:
-        context: .
-        dockerfile: Dockerfile.ssh
-        target: dev
-        args:
-          INCLUDE_CHROMIUM: "true"
-      # mem_limit: 2038m
-      # mem_reservation: 128M
-      environment:
-        CELERYD_CONCURRENCY: 4
-      volumes:
-        - /home/superset/repos/Ntherm-DW/:/app/Ntherm-DW
-        - /opt/superset-ssh:/mnt/ssh:ro
-      networks:
-        - tasks_app_network
-        - default
-      shm_size: "2g"
-      labels:
-        autoheal: "true"  
+    restart: always
+    build:
+      context: .
+      dockerfile: Dockerfile.ssh
+      target: dev
+      args:
+        INCLUDE_CHROMIUM: "true"
+    # mem_limit: 2038m
+    # mem_reservation: 128M
+    environment:
+      CELERYD_CONCURRENCY: 4
+    volumes:
+      - /home/superset/repos/Ntherm-DW/:/app/Ntherm-DW
+      - /opt/superset-ssh:/mnt/ssh:ro
+    networks:
+      - tasks_app_network
+      - default
+    shm_size: "2g"
+    labels:
+      autoheal: "true"
+
+  superset-worker-beat:
+    restart: always
+
+  superset-node:
+    restart: always
+
+  superset-websocket:
+    restart: always
 
   autoheal:
     image: willfarrell/autoheal
     container_name: autoheal
-    restart: unless-stopped
+    restart: always
     environment:
-      - AUTOHEAL_CONTAINER_LABEL=autoheal 
+      - AUTOHEAL_CONTAINER_LABEL=autoheal
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
-
-  # superset-mcp:
-  #     build:
-  #       context: .
-  #       dockerfile: Dockerfile.ssh
-  #       target: dev
-  #       args:
-  #         INCLUDE_CHROMIUM: "true"
-  #     user: root
-  #     command: ["/bin/sh", "-c", "pip install fastmcp && superset mcp run --host 0.0.0.0 --port 5008"]
-  #     env_file:
-  #       - path: docker/.env
-  #         required: true
-  #       - path: docker/.env-local
-  #         required: false
-  #     ports:
-  #       - "${TS_INTERFACE:-127.0.0.1}:5008:5008"
-  #     volumes:
-  #       - ./docker:/app/docker
-  #       - ./superset:/app/superset
-  #       - ./superset-core:/app/superset-core
-  #       - ./superset-frontend:/app/superset-frontend
-  #       - superset_home:/app/superset_home
-  #       - ./tests:/app/tests
-  #       - superset_data:/app/data
-  #       - /home/superset/repos/Ntherm-DW/:/app/Ntherm-DW
-  #       - /opt/superset-ssh:/mnt/ssh:ro
-  #     networks:
-  #       - tasks_app_network
-  #       - default
-  #     labels:
-  #       autoheal: "true"
-  #     depends_on:
-  #       - db
-  #       - redis
 
 networks:
   tasks_shared:
@@ -133,4 +114,3 @@ networks:
   tasks_app_network:
     external: true
   default:
-

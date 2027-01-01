@@ -104,6 +104,57 @@ services:
     restart: always
     ports: !override
       - "${TS_INTERFACE:-127.0.0.1}:${WEBSOCKET_PORT:-8080}:8080"
+  
+  superset-mcp:
+    restart: always
+    user: "root"
+    build:
+      context: .
+      dockerfile: Dockerfile.ssh
+      target: dev
+      args:
+        INCLUDE_CHROMIUM: "true"
+    env_file:
+      - path: docker/.env
+        required: true
+      - path: docker/.env-local
+        required: false
+    environment:
+      PYTHONPATH: /app/pythonpath:/app/docker/pythonpath_dev
+    ports:
+      - "${TS_INTERFACE:-127.0.0.1}:${MCP_PORT:-5008}:5008"
+    depends_on:
+      - db
+      - redis
+    volumes:
+      - ./docker:/app/docker
+      - ./superset:/app/superset
+      - superset_home:/app/superset_home
+      - /home/superset/repos/Ntherm-DW/:/app/Ntherm-DW
+      - /opt/superset-ssh:/mnt/ssh:ro
+    command: >
+      bash -c "
+        if [ -f /app/docker/requirements-local.txt ]; then
+          if command -v uv >/dev/null 2>&1; then
+            uv pip install --no-cache-dir --python \"$$(which python)\" -r /app/docker/requirements-local.txt;
+          else
+            pip install --no-cache-dir -r /app/docker/requirements-local.txt;
+          fi;
+        fi &&
+        exec superset mcp run --host 0.0.0.0 --port 5008
+      "
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; s = socket.create_connection(('127.0.0.1', 5008), 3); s.close()"]
+      interval: 60s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    networks:
+      - tasks_app_network
+      - default
+    shm_size: "2g"
+    labels:
+      autoheal: "true"
 
   autoheal:
     image: willfarrell/autoheal

@@ -104,4 +104,35 @@ def FLASK_APP_MUTATOR(app):
     logger.info("CONFIG: SaveQueryExportPlugin initialized via FLASK_APP_MUTATOR")
 
 
+# Fix Superset 6.1.0 Role Edit permissions dropdown (FAB missing search_columns)
+from flask_appbuilder.models.sqla.filters import FilterContains
+from flask_appbuilder.security.sqla.apis import PermissionViewMenuApi
+from superset.security import SupersetSecurityManager
+
+class SupersetPermissionViewMenuApi(PermissionViewMenuApi):
+    search_columns = ["id", "permission.name", "view_menu.name"]
+
+    def _init_properties(self) -> None:
+        super()._init_properties()
+        for col in ("permission.name", "view_menu.name"):
+            self._filters._search_filters[col] = [
+                FilterContains(col, self.datamodel)
+            ]
+
+class CustomSecurityManager(SupersetSecurityManager):
+    permission_view_menu_api = SupersetPermissionViewMenuApi
+
+CUSTOM_SECURITY_MANAGER = CustomSecurityManager
+
+
+# --- MCP Server (Superset 6.1.0) ---
+MCP_AUTH_ENABLED = os.getenv("MCP_AUTH_ENABLED", "false").lower() == "true"
+MCP_JWT_ALGORITHM = "HS256"
+MCP_JWT_SECRET = os.getenv("MCP_JWT_SECRET")
+MCP_JWT_ISSUER = os.getenv("MCP_JWT_ISSUER", "ntherm-superset")
+MCP_JWT_AUDIENCE = os.getenv("MCP_JWT_AUDIENCE", "superset-mcp")
+MCP_DEV_USERNAME = os.getenv("MCP_DEV_USERNAME")
+MCP_SERVICE_URL = os.getenv("MCP_SERVICE_URL")
+
+
 logger.info("CONFIG: superset_config_docker.py loaded")
